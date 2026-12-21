@@ -1,0 +1,216 @@
+// Stellar Shield database schema.
+// Client is generated into src/generated/prisma (git-ignored) by `prisma generate`.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ScanType {
+  transaction
+  wallet
+  asset
+  contract
+}
+
+enum StellarNetwork {
+  testnet
+  mainnet
+}
+
+enum Severity {
+  critical
+  high
+  medium
+  low
+  informational
+}
+
+enum Confidence {
+  high
+  medium
+  low
+}
+
+enum FindingKind {
+  confirmed
+  potential
+  informational
+}
+
+enum RiskStatus {
+  scored
+  inconclusive
+}
+
+enum ThreatEntityType {
+  account
+  asset_issuer
+  contract
+  domain
+}
+
+enum ThreatCategory {
+  scam
+  phishing
+  impersonation
+  malicious_contract
+  drainer
+  spam
+  other
+}
+
+enum VerificationStatus {
+  verified
+  community_reported
+}
+
+enum ModerationStatus {
+  pending
+  approved
+  rejected
+}
+
+/// An anonymous user identified by a signed session cookie.
+/// No email, name, IP address or key material is stored.
+model User {
+  id                 String             @id @default(uuid())
+  createdAt          DateTime           @default(now())
+  lastSeenAt         DateTime           @default(now())
+  preferences        UserPreferences?
+  scans              Scan[]
+  threatReports      ThreatReport[]
+  monitoredAddresses MonitoredAddress[]
+  alerts             SecurityAlert[]
+}
+
+model UserPreferences {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  showInformational   Boolean  @default(true)
+  updatedAt           DateTime @updatedAt
+}
+
+/// A stored security report. `report` holds the full ScanReport JSON returned to the client;
+/// the scalar columns are denormalised for filtering and dashboard aggregation.
+model Scan {
+  id              String            @id @default(uuid())
+  userId          String
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scanType        ScanType
+  subject         String
+  network         StellarNetwork
+  riskStatus      RiskStatus
+  score           Int?
+  classification  String?
+  highestSeverity Severity?
+  findingCount    Int               @default(0)
+  scannerVersion  String
+  scoringVersion  String
+  report          Json
+  createdAt       DateTime          @default(now())
+  findings        SecurityFinding[]
+
+  @@index([userId, createdAt])
+  @@index([userId, scanType])
+  @@index([subject])
+}
+
+model SecurityFinding {
+  id         String      @id @default(uuid())
+  scanId     String
+  scan       Scan        @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  ruleId     String
+  title      String
+  severity   Severity
+  confidence Confidence
+  kind       FindingKind
+  category   String
+  createdAt  DateTime    @default(now())
+
+  @@index([scanId])
+  @@index([ruleId])
+}
+
+/// Published threat intelligence. One record per (network, identifier).
+model ThreatRecord {
+  id                 String             @id @default(uuid())
+  identifier         String
+  network            StellarNetwork
+  entityType         ThreatEntityType
+  category           ThreatCategory
+  description        String
+  evidence           String[]
+  confidence         Confidence
+  verificationStatus VerificationStatus
+  source             String
+  /// True for seeded demonstration records. These are always shown as test data.
+  isDemoData         Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  lastReviewedAt     DateTime?
+  reports            ThreatReport[]
+
+  @@unique([network, identifier])
+  @@index([verificationStatus])
+}
+
+/// A community submission awaiting or after moderation. Reporter identity is the
+/// anonymous user id only and is never returned by public endpoints.
+model ThreatReport {
+  id             String           @id @default(uuid())
+  identifier     String
+  network        StellarNetwork
+  entityType     ThreatEntityType
+  category       ThreatCategory
+  reason         String
+  evidence       String[]
+  reporterId     String
+  reporter       User             @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  status         ModerationStatus @default(pending)
+  moderationNote String?
+  threatRecordId String?
+  threatRecord   ThreatRecord?    @relation(fields: [threatRecordId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+  reviewedAt     DateTime?
+
+  @@unique([reporterId, network, identifier])
+  @@index([network, identifier, status])
+  @@index([status, createdAt])
+}
+
+/// Follow-on capability (PRD §8.7): addresses a user wants monitored.
+model MonitoredAddress {
+  id        String          @id @default(uuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  address   String
+  network   StellarNetwork
+  label     String?
+  createdAt DateTime        @default(now())
+  alerts    SecurityAlert[]
+
+  @@unique([userId, network, address])
+}
+
+/// Follow-on capability (PRD §8.7): alerts raised for monitored addresses.
+model SecurityAlert {
+  id                 String            @id @default(uuid())
+  userId             String
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  monitoredAddressId String?
+  monitoredAddress   MonitoredAddress? @relation(fields: [monitoredAddressId], references: [id], onDelete: SetNull)
+  title              String
+  message            String
+  severity           Severity
+  readAt             DateTime?
+  createdAt          DateTime          @default(now())
+
+  @@index([userId, createdAt])
+}

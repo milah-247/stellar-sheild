@@ -1,0 +1,12 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+minimumReleaseAgeExclude:
+  - '@fastify/rate-limit@11.3.1'
+  - vite@8.4.5
+allowBuilds:
+  '@prisma/engines': true
+  esbuild: true
+  prisma: true
+  # Only the bundled WASM grammar is used; skip the native node-gyp build.
+  tree-sitter-rust: false
