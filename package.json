@@ -1,0 +1,32 @@
+{
+  "name": "stellar-shield",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Stellar Shield — security intelligence for Stellar and Soroban. Detect Threats. Understand Risks. Protect Assets.",
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @stellar-shield/api --filter @stellar-shield/web dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d postgres",
+    "db:migrate": "pnpm --filter @stellar-shield/api db:migrate",
+    "db:seed": "pnpm --filter @stellar-shield/api db:seed"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}
